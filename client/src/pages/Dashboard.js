@@ -33,6 +33,11 @@ function Dashboard() {
 
   if (loading) return <div style={{ padding: '32px', color: '#6b7280' }}>Loading dashboard...</div>;
 
+  if (!summary) return <p role="alert">Campaign data unavailable. Refresh to try again.</p>;
+
+  const rate = (value, count, sent) =>
+    sent && value != null ? `${value}% (${count}/${sent})` : '— (no recorded sends)';
+
   const StatCard = ({ label, value, icon }) => (
     <div style={{ 
       background: 'white', 
@@ -60,7 +65,7 @@ function Dashboard() {
       <div style={{ marginBottom: '32px' }}>
         <h1 style={{ fontSize: '32px', fontWeight: '700', color: '#111827', margin: '0' }}>Dashboard</h1>
         <p style={{ color: '#6b7280', marginTop: '8px', fontSize: '15px' }}>
-          Welcome to The Ingredient List! Here's your cold email campaign overview.
+          Recorded sends have a send timestamp. Delivery and human replies require separate verification.
         </p>
       </div>
 
@@ -71,10 +76,10 @@ function Dashboard() {
         gap: '24px', 
         marginBottom: '32px'
       }}>
-        <StatCard label="Total Sent" value={summary?.totalEmailsSent || 0} icon="📧" />
+        <StatCard label="Recorded sends" value={summary?.totalEmailsSent || 0} icon="📧" />
         <StatCard label="Opened" value={summary?.totalOpens || 0} icon="👁️" />
         <StatCard label="Clicked" value={summary?.totalClicks || 0} icon="🔗" />
-        <StatCard label="Replied" value={summary?.totalReplies || 0} icon="💬" />
+        <StatCard label="Logged replies" value={summary?.totalReplies || 0} icon="💬" />
       </div>
 
       {/* Key Metrics */}
@@ -92,7 +97,7 @@ function Dashboard() {
         }}>
           <p style={{ fontSize: '14px', fontWeight: '500', margin: '0' }}>Open Rate</p>
           <p style={{ fontSize: '32px', fontWeight: '700', margin: '8px 0 0 0' }}>
-            {summary?.overallOpenRate || 0}%
+            {rate(summary.overallOpenRate, summary.totalOpens, summary.totalEmailsSent)}
           </p>
         </div>
         <div style={{ 
@@ -103,7 +108,7 @@ function Dashboard() {
         }}>
           <p style={{ fontSize: '14px', fontWeight: '500', margin: '0' }}>Click Rate</p>
           <p style={{ fontSize: '32px', fontWeight: '700', margin: '8px 0 0 0' }}>
-            {summary?.overallClickRate || 0}%
+            {rate(summary.overallClickRate, summary.totalClicks, summary.totalEmailsSent)}
           </p>
         </div>
         <div style={{ 
@@ -114,7 +119,7 @@ function Dashboard() {
         }}>
           <p style={{ fontSize: '14px', fontWeight: '500', margin: '0' }}>Reply Rate</p>
           <p style={{ fontSize: '32px', fontWeight: '700', margin: '8px 0 0 0' }}>
-            {summary?.overallReplyRate || 0}%
+            {rate(summary.overallReplyRate, summary.totalReplies, summary.totalEmailsSent)}
           </p>
         </div>
       </div>
@@ -183,7 +188,7 @@ function Dashboard() {
                       {campaign.sent}
                     </td>
                     <td style={{ padding: '16px', fontSize: '14px', color: '#1f2937', fontWeight: '600' }}>
-                      {campaign.openRate}%
+                      {rate(campaign.openRate, campaign.opened, campaign.sent)}
                     </td>
                   </tr>
                 ))}

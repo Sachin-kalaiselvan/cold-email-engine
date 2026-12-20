@@ -9,6 +9,7 @@ function Campaigns() {
     description: '',
     brand: 'ingredient-list'
   });
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,11 +19,13 @@ function Campaigns() {
   const fetchCampaigns = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.get('/api/campaigns', {
+      const response = await axios.get('/api/analytics/campaigns', {
         headers: { Authorization: `Bearer ${token}` }
       });
+      setLoadFailed(false);
       setCampaigns(response.data);
     } catch (error) {
+      setLoadFailed(true);
       console.error('Error fetching campaigns:', error);
     } finally {
       setLoading(false);
@@ -58,7 +61,7 @@ function Campaigns() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '32px' }}>
         <div>
           <h1 style={{ fontSize: '32px', fontWeight: 'bold', color: '#111827' }}>Campaigns</h1>
-          <p style={{ color: '#6b7280', marginTop: '8px' }}>Manage your cold email campaigns</p>
+          <p style={{ color: '#6b7280', marginTop: '8px' }}>Plan campaigns here. Sending is disabled, including for campaigns previously marked active.</p>
         </div>
         <button
           onClick={() => setShowModal(true)}
@@ -79,9 +82,10 @@ function Campaigns() {
         </button>
       </div>
 
+      {loadFailed && <p role="alert">Campaigns unavailable. Refresh to try again.</p>}
       {/* Campaign Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
-        {campaigns.map(campaign => (
+        {!loadFailed && campaigns.map(campaign => (
           <div key={campaign._id} style={{ background: 'white', borderRadius: '8px', boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)', padding: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '16px' }}>
               <div>
@@ -99,27 +103,19 @@ function Campaigns() {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', padding: '12px', background: '#f9fafb', borderRadius: '8px', marginBottom: '16px' }}>
               <div style={{ textAlign: 'center' }}>
-                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.sentCount}</p>
-                <p style={{ fontSize: '12px', color: '#6b7280' }}>Sent</p>
+                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.sent}</p>
+                <p style={{ fontSize: '12px', color: '#6b7280' }}>Recorded sends</p>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.openCount}</p>
+                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.opened}</p>
                 <p style={{ fontSize: '12px', color: '#6b7280' }}>Opened</p>
               </div>
               <div style={{ textAlign: 'center' }}>
-                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.replyCount}</p>
-                <p style={{ fontSize: '12px', color: '#6b7280' }}>Replied</p>
+                <p style={{ fontSize: '18px', fontWeight: 'bold' }}>{campaign.replied}</p>
+                <p style={{ fontSize: '12px', color: '#6b7280' }}>Logged replies</p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button style={{ flex: 1, padding: '8px 12px', background: '#d1fae5', color: '#065f46', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', fontWeight: '500' }}>
-                Launch
-              </button>
-              <button style={{ flex: 1, padding: '8px 12px', background: '#f3f4f6', color: '#6b7280', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '12px', fontWeight: '500' }}>
-                Edit
-              </button>
-            </div>
           </div>
         ))}
       </div>

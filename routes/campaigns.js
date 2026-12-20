@@ -64,7 +64,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    Object.assign(campaign, req.body);
+    // Only edit planning fields. Never accept ownership, status or counters from the client.
+    for (const field of ['name', 'description', 'brand', 'targetList', 'templateId', 'schedule']) {
+      if (Object.hasOwn(req.body, field)) campaign[field] = req.body[field];
+    }
     await campaign.save();
     res.json({ message: 'Campaign updated', campaign });
   } catch (error) {
@@ -82,11 +85,13 @@ router.post('/:id/launch', authenticateToken, async (req, res) => {
       return res.status(403).json({ error: 'Unauthorized' });
     }
 
-    campaign.status = 'active';
-    campaign.launchedAt = new Date();
-    await campaign.save();
-
-    res.json({ message: 'Campaign launched', campaign });
+    res.status(409).json({
+      success: false,
+      queued: false,
+      sent: false,
+      code: 'DELIVERY_DISABLED',
+      error: 'Campaign unchanged. No approved sending service is connected.'
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

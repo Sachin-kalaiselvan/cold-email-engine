@@ -4,21 +4,28 @@ const Campaign = require('../models/Campaign');
 const Email = require('../models/Email');
 const { authenticateToken } = require('../middleware/auth');
 
+const { emailMetrics, eventStatus, sentRecord } = require('../lib/emailMetrics');
+
 router.get('/summary', authenticateToken, async (req, res) => {
   try {
     const campaigns = await Campaign.find({ userId: req.userId });
     const emails = await Email.find({ userId: req.userId });
 
+    const metrics = emailMetrics(emails);
     const summary = {
       totalCampaigns: campaigns.length,
       activeCampaigns: campaigns.filter(c => c.status === 'active').length,
-      totalEmailsSent: emails.filter(e => e.sentAt).length,
-      totalOpens: emails.filter(e => e.opened).length,
-      totalClicks: emails.filter(e => e.clicked).length,
-      totalReplies: emails.filter(e => e.replied).length,
-      overallOpenRate: emails.length ? ((emails.filter(e => e.opened).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0,
-      overallClickRate: emails.length ? ((emails.filter(e => e.clicked).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0,
-      overallReplyRate: emails.length ? ((emails.filter(e => e.replied).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0
+      totalEmailsSent: metrics.sent,
+      totalDelivered: metrics.delivered,
+      totalBounces: metrics.bounced,
+      totalFailed: metrics.failed,
+      totalPending: metrics.pending,
+      totalOpens: metrics.opened,
+      totalClicks: metrics.clicked,
+      totalReplies: metrics.replied,
+      overallOpenRate: metrics.openRate,
+      overallClickRate: metrics.clickRate,
+      overallReplyRate: metrics.replyRate
     };
 
     res.json(summary);
@@ -33,20 +40,15 @@ router.get('/campaigns', authenticateToken, async (req, res) => {
 
     const performanceData = await Promise.all(
       campaigns.map(async (campaign) => {
-        const emails = await Email.find({ campaignId: campaign._id });
+        const emails = await Email.find({ userId: req.userId, campaignId: campaign._id });
         return {
           _id: campaign._id,
           name: campaign.name,
+          description: campaign.description,
           brand: campaign.brand,
           status: campaign.status,
           totalEmails: emails.length,
-          sent: emails.filter(e => e.sentAt).length,
-          opened: emails.filter(e => e.opened).length,
-          clicked: emails.filter(e => e.clicked).length,
-          replied: emails.filter(e => e.replied).length,
-          openRate: emails.length ? ((emails.filter(e => e.opened).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0,
-          clickRate: emails.length ? ((emails.filter(e => e.clicked).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0,
-          replyRate: emails.length ? ((emails.filter(e => e.replied).length / emails.filter(e => e.sentAt).length) * 100).toFixed(2) : 0,
+          ...emailMetrics(emails),
           createdAt: campaign.createdAt
         };
       })
@@ -60,7 +62,7 @@ router.get('/campaigns', authenticateToken, async (req, res) => {
 
 router.get('/timeline/:campaignId', authenticateToken, async (req, res) => {
   try {
-    const emails = await Email.find({ campaignId: req.params.campaignId }).sort({ sentAt: 1 });
+    const emails = await Email.find({ userId: req.userId, campaignId: req.params.campaignId }).sort({ sentAt: 1 });
 
     const timeline = emails.map(email => ({
       _id: email._id,
@@ -69,7 +71,7 @@ router.get('/timeline/:campaignId', authenticateToken, async (req, res) => {
       openedAt: email.openedAt,
       clickedAt: email.clickedAt,
       repliedAt: email.repliedAt,
-      status: email.replied ? 'replied' : email.clicked ? 'clicked' : email.opened ? 'opened' : email.bounced ? 'bounced' : 'sent'
+      status: eventStatus(email)
     }));
 
     res.json(timeline);
@@ -85,7 +87,7 @@ router.get('/replies', authenticateToken, async (req, res) => {
       replied: true 
     }).sort({ repliedAt: -1 });
 
-    const replyData = replies.map(email => ({
+    const replyData = replies.filter(sentRecord).map(email => ({
       _id: email._id,
       campaignId: email.campaignId,
       recipientEmail: email.recipientEmail,
